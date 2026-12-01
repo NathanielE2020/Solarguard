@@ -12,20 +12,59 @@ namespace SolarGuard.Controllers;
 public sealed class SecurityAuditController(SolarDbContext db) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(
+        int auditPage = 1,
+        int commandPage = 1,
+        CancellationToken cancellationToken = default)
     {
+        const int pageSize = 10;
+
+        var auditQuery = db.SecurityAuditEntries
+            .AsNoTracking();
+
+        var commandQuery = db.DeviceCommands
+            .AsNoTracking()
+            .Include(command => command.Device);
+
+        var totalAuditEntries = await auditQuery.CountAsync(cancellationToken);
+        var totalCommands = await commandQuery.CountAsync(cancellationToken);
+
+        var auditTotalPages = Math.Max(
+            1,
+            (int)Math.Ceiling(totalAuditEntries / (double)pageSize));
+
+        var commandTotalPages = Math.Max(
+            1,
+            (int)Math.Ceiling(totalCommands / (double)pageSize));
+
+        var currentAuditPage = Math.Clamp(auditPage, 1, auditTotalPages);
+        var currentCommandPage = Math.Clamp(commandPage, 1, commandTotalPages);
+
         var model = new SecurityAuditViewModel
         {
-            Entries = await db.SecurityAuditEntries.AsNoTracking()
+            AuditCurrentPage = currentAuditPage,
+            AuditPageSize = pageSize,
+            TotalAuditEntries = totalAuditEntries,
+            AuditTotalPages = auditTotalPages,
+
+            CommandCurrentPage = currentCommandPage,
+            CommandPageSize = pageSize,
+            TotalCommands = totalCommands,
+            CommandTotalPages = commandTotalPages,
+
+            Entries = await auditQuery
                 .OrderByDescending(entry => entry.OccurredAtUtc)
-                .Take(500)
+                .Skip((currentAuditPage - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync(cancellationToken),
-            Commands = await db.DeviceCommands.AsNoTracking()
-                .Include(command => command.Device)
+
+            Commands = await commandQuery
                 .OrderByDescending(command => command.CreatedAt)
-                .Take(250)
+                .Skip((currentCommandPage - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync(cancellationToken)
         };
+
         ViewData["Title"] = "Security audit";
         return View(model);
     }

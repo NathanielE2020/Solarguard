@@ -21,7 +21,14 @@
         acknowledgedLightState: null,
         lightCommandFeedback: null,
         lightCommandFeedbackKind: null,
-        lastSignalRTelemetryLogAt: 0
+        lastSignalRTelemetryLogAt: 0,
+        eventPage: 1,
+        eventPageSize: 10,
+        eventTotal: 0,
+        telemetryPage: 1,
+        telemetryPageSize: 10,
+        telemetryTotal: 0,
+        telemetryHistoryLoading: false
     };
 
     const $ = id => document.getElementById(id);
@@ -931,56 +938,306 @@
         return `<div class="event-item"><span class="event-symbol ${item.severity === 'ERROR' ? 'event-error' : item.severity === 'WARNING' ? 'event-warning' : ''}">?</span><div class="event-copy"><b>${escapeHtml(item.eventType.replaceAll('_', ' '))}</b><small>${escapeHtml(item.description)}</small></div><time>${escapeHtml(localTime(item.recordedAt))}</time>${!compact ? `<span class="severity-tag severity-${escapeHtml(item.severity.toLowerCase())}">${escapeHtml(item.severity)}</span>` : ''}</div>`;
     }
 
-    async function loadEvents() {
+    function renderEventPagination() {
+        const totalPages = Math.max(
+            1,
+            Math.ceil(state.eventTotal / state.eventPageSize)
+        );
+
+        const start = state.eventTotal === 0
+            ? 0
+            : ((state.eventPage - 1) * state.eventPageSize) + 1;
+
+        const end = Math.min(
+            state.eventPage * state.eventPageSize,
+            state.eventTotal
+        );
+
+        const info = $('events-pagination-info');
+        const pageInfo = $('events-page-info');
+        const previous = $('events-prev');
+        const next = $('events-next');
+
+        if (info) {
+            info.textContent = state.eventTotal === 0
+                ? 'Showing 0 events'
+                : `Showing ${start}–${end} of ${state.eventTotal} events`;
+        }
+
+        if (pageInfo)
+            pageInfo.textContent = `Page ${state.eventPage} of ${totalPages}`;
+
+        if (previous)
+            previous.disabled = state.eventPage <= 1;
+
+        if (next)
+            next.disabled = state.eventPage >= totalPages;
+    }
+
+    async function loadEvents(requestedPage = state.eventPage) {
         if (!state.deviceId) {
+            state.eventTotal = 0;
+            state.eventPage = 1;
             setNoDeviceEventState();
+            renderEventPagination();
             return;
         }
 
+        state.eventPage = Math.max(1, requestedPage);
+
         try {
             const query = rangeQuery('events-from', 'events-to');
+            const deviceId = state.deviceId;
 
-            const data = await api(
-                `/api/devices/${encodeURIComponent(state.deviceId)}/events?page=1&pageSize=200${query ? `&${query}` : ''}`
+            const tableQuery = new URLSearchParams({
+                page: String(state.eventPage),
+                pageSize: String(state.eventPageSize)
+            });
+
+            if (query) {
+                const filters = new URLSearchParams(query);
+
+                for (const [key, value] of filters.entries())
+                    tableQuery.set(key, value);
+            }
+
+            const tableData = await api(
+                `/api/devices/${encodeURIComponent(deviceId)}/events?${tableQuery}`
             );
 
+            if (deviceId !== state.deviceId) return;
+
+            state.eventTotal = Number(tableData.total || 0);
+
+            const totalPages = Math.max(
+                1,
+                Math.ceil(state.eventTotal / state.eventPageSize)
+            );
+
+            // If filters reduce the number of pages, move to the last valid page.
+            if (state.eventPage > totalPages) {
+                await loadEvents(totalPages);
+                return;
+            }
+
             if ($('events-table')) {
-                $('events-table').innerHTML = data.items.length
-                    ? data.items.map(x => `<tr><td>${escapeHtml(localTime(x.recordedAt))}</td><td><b>${escapeHtml(x.eventType.replaceAll('_', ' '))}</b></td><td>${escapeHtml(x.description)}</td><td><span class="severity-tag severity-${escapeHtml(x.severity.toLowerCase())}">${escapeHtml(x.severity)}</span></td></tr>`).join('')
+                $('events-table').innerHTML = tableData.items.length
+                    ? tableData.items.map(x => `
+                        <tr>
+                            <td>${escapeHtml(localTime(x.recordedAt))}</td>
+                            <td><b>${escapeHtml(x.eventType.replaceAll('_', ' '))}</b></td>
+                            <td>${escapeHtml(x.description)}</td>
+                            <td>
+                                <span class="severity-tag severity-${escapeHtml(x.severity.toLowerCase())}">
+                                    ${escapeHtml(x.severity)}
+                                </span>
+                            </td>
+                        </tr>
+                    `).join('')
                     : '<tr><td colspan="4" class="empty-state">No real device events in the selected range.</td></tr>';
             }
 
-            if ($('recent-events')) {
-                $('recent-events').innerHTML = data.items.length
-                    ? data.items.slice(0, 5).map(x => eventMarkup(x, true)).join('')
-                    : '<div class="empty-state">No real device events recorded yet.</div>';
-            }
+            renderEventPagination();
 
-            if ($('fault-list')) {
-                const faults = data.items.filter(x =>
-                    ['ERROR', 'WARNING'].includes(x.severity) ||
-                    x.eventType.includes('FAULT') ||
-                    x.eventType.includes('BATTERY')
+            // Keep the Overview recent-events and fault lists independent
+            // of the Events table's 10-record pagination.
+            if ($('recent-events') || $('fault-list')) {
+                const dashboardQuery = new URLSearchParams({
+                    page: '1',
+                    pageSize: '200'
+                });
+
+                if (query) {
+                    const filters = new URLSearchParams(query);
+
+                    for (const [key, value] of filters.entries())
+                        dashboardQuery.set(key, value);
+                }
+
+                const dashboardData = await api(
+                    `/api/devices/${encodeURIComponent(deviceId)}/events?${dashboardQuery}`
                 );
 
-                $('fault-list').innerHTML = faults.length
-                    ? faults.slice(0, 12).map(x => eventMarkup(x, true)).join('')
-                    : '<div class="empty-state">No reported faults or warnings.</div>';
+                if (deviceId !== state.deviceId) return;
+
+                const dashboardEvents = dashboardData.items || [];
+
+                if ($('recent-events')) {
+                    $('recent-events').innerHTML = dashboardEvents.length
+                        ? dashboardEvents.slice(0, 5).map(x => eventMarkup(x, true)).join('')
+                        : '<div class="empty-state">No real device events recorded yet.</div>';
+                }
+
+                if ($('fault-list')) {
+                    const faults = dashboardEvents.filter(x =>
+                        ['ERROR', 'WARNING'].includes(x.severity) ||
+                        x.eventType.includes('FAULT') ||
+                        x.eventType.includes('BATTERY')
+                    );
+
+                    $('fault-list').innerHTML = faults.length
+                        ? faults.slice(0, 12).map(x => eventMarkup(x, true)).join('')
+                        : '<div class="empty-state">No reported faults or warnings.</div>';
+                }
             }
 
             const telemetryUrl =
-                `/api/reports/${encodeURIComponent(state.deviceId)}/telemetry.csv${query ? `?${query}` : ''}`;
+                `/api/reports/${encodeURIComponent(deviceId)}/telemetry.csv${query ? `?${query}` : ''}`;
 
             const eventsUrl =
-                `/api/reports/${encodeURIComponent(state.deviceId)}/events.csv${query ? `?${query}` : ''}`;
+                `/api/reports/${encodeURIComponent(deviceId)}/events.csv${query ? `?${query}` : ''}`;
 
             for (const id of ['analytics-export', 'telemetry-export']) {
                 if ($(id)) $(id).href = telemetryUrl;
             }
 
-            if ($('events-export')) $('events-export').href = eventsUrl;
+            if ($('events-export'))
+                $('events-export').href = eventsUrl;
+
         } catch (error) {
             showMessage(error.message, 'error');
+        }
+    }
+    function renderTelemetryPagination() {
+        const totalPages = Math.max(1, Math.ceil(state.telemetryTotal / state.telemetryPageSize));
+        const info = $('telemetry-pagination-info');
+        const pageInfo = $('telemetry-page-info');
+        const previous = $('telemetry-prev');
+        const next = $('telemetry-next');
+        const container = $('telemetry-pagination');
+
+        if (info) {
+            const start = state.telemetryTotal === 0
+                ? 0
+                : ((state.telemetryPage - 1) * state.telemetryPageSize) + 1;
+            const end = Math.min(state.telemetryPage * state.telemetryPageSize, state.telemetryTotal);
+            info.textContent = `Showing ${start}-${end} of ${state.telemetryTotal} readings`;
+        }
+
+        if (pageInfo) pageInfo.textContent = `Page ${state.telemetryPage} of ${totalPages}`;
+        if (previous) previous.disabled = state.telemetryPage <= 1;
+        if (next) next.disabled = state.telemetryPage >= totalPages;
+        if (container) container.hidden = state.telemetryTotal === 0;
+    }
+
+    async function loadTelemetryHistory(requestedPage = state.telemetryPage) {
+        const table = $('telemetry-history-table');
+        if (!table || state.telemetryHistoryLoading) return;
+
+        const deviceId = state.deviceId;
+
+        if (!deviceId) {
+            state.telemetryTotal = 0;
+            state.telemetryPage = 1;
+            table.innerHTML = '<tr><td colspan="7" class="empty-state">Select a device to view telemetry history.</td></tr>';
+            renderTelemetryPagination();
+            return;
+        }
+
+        state.telemetryPage = Math.max(1, requestedPage);
+        state.telemetryHistoryLoading = true;
+        table.innerHTML = '<tr><td colspan="7" class="empty-state">Loading telemetry history...</td></tr>';
+
+        try {
+            const fromInput = $('monitor-history-from');
+            const toInput = $('monitor-history-to');
+
+            const now = new Date();
+            const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+            if (fromInput && !fromInput.value) {
+                fromInput.value = yesterday.toISOString().slice(0, 16);
+            }
+
+            if (toInput && !toInput.value) {
+                toInput.value = now.toISOString().slice(0, 16);
+            }
+
+            const query = rangeQuery('monitor-history-from', 'monitor-history-to');
+
+            const params = new URLSearchParams({
+                page: String(state.telemetryPage),
+                pageSize: String(state.telemetryPageSize)
+            });
+
+            if (query) {
+                const filters = new URLSearchParams(query);
+                for (const [key, value] of filters.entries()) {
+                    params.set(key, value);
+                }
+            }
+
+            const url = `/api/devices/${encodeURIComponent(deviceId)}/telemetry/history?${params.toString()}`;
+            let data = await api(url);
+
+            if (deviceId !== state.deviceId) return;
+
+            const total = Number(data?.total ?? 0);
+            const totalPages = Math.max(1, Math.ceil(total / state.telemetryPageSize));
+
+            if (total > 0 && state.telemetryPage > totalPages) {
+                state.telemetryPage = totalPages;
+                params.set('page', String(totalPages));
+
+                data = await api(
+                    `/api/devices/${encodeURIComponent(deviceId)}/telemetry/history?${params.toString()}`
+                );
+
+                if (deviceId !== state.deviceId) return;
+            }
+
+            state.telemetryTotal = Number(data?.total ?? 0);
+
+            const items = Array.isArray(data?.items) ? data.items : [];
+
+            if (!items.length) {
+                table.innerHTML = '<tr><td colspan="7" class="empty-state">No telemetry readings found for this date range.</td></tr>';
+                renderTelemetryPagination();
+                return;
+            }
+
+            const voltage = (value, valid) =>
+                valid === true && value != null && Number.isFinite(Number(value))
+                    ? `${Number(value).toFixed(2)} V`
+                    : 'No reading';
+
+            const brightness = value =>
+                value == null ? 'No reading' : `${value}%`;
+
+            const ambient = value =>
+                value == null ? 'Unknown' : value ? 'Night' : 'Day';
+
+            const motion = value =>
+                value == null ? 'Unknown' : value ? 'Detected' : 'Clear';
+
+            const lamp = value =>
+                value == null ? 'Unknown' : value ? 'Active' : 'Off';
+
+            const safe = value => escapeHtml(String(value ?? '—'));
+
+            table.innerHTML = items.map(item => {
+                const timestamp = item.recordedAt
+                    ? new Date(item.recordedAt).toLocaleString()
+                    : 'Unknown';
+
+                return `
+                    <tr>
+                        <td>${safe(timestamp)}</td>
+                        <td>${safe(voltage(item.batteryVoltage, item.batteryVoltageValid))}</td>
+                        <td>${safe(voltage(item.solarVoltage, item.solarVoltageValid))}</td>
+                        <td>${safe(brightness(item.brightness))}</td>
+                        <td>${safe(ambient(item.isNight))}</td>
+                        <td>${safe(motion(item.motionDetected))}</td>
+                        <td>${safe(lamp(item.lightEnabled))}</td>
+                    </tr>`;
+            }).join('');
+
+            renderTelemetryPagination();
+        } catch (error) {
+            console.error('Telemetry history could not be loaded:', error);
+            table.innerHTML = '<tr><td colspan="7" class="empty-state">Unable to load telemetry history. Please try again.</td></tr>';
+        } finally {
+            state.telemetryHistoryLoading = false;
         }
     }
 
@@ -1484,11 +1741,15 @@
 
         if (page === 'Control' || page === 'Settings')
             await loadConfig();
+    
+        if (page === 'Monitoring') await loadTelemetryHistory();
     }
 
     function attachEvents() {
         $('device-picker')?.addEventListener('change', async e => {
             state.deviceId = e.target.value;
+            state.eventPage = 1;
+    state.telemetryPage = 1;
             localStorage.setItem('sg-device', state.deviceId);
 
             state.latest = null;
@@ -1501,8 +1762,44 @@
         });
 
         $('apply-range')?.addEventListener('click', loadAnalytics);
-        $('apply-events')?.addEventListener('click', loadEvents);
-        $('master-light-toggle')?.addEventListener('click', sendMasterLightToggle);
+        $('apply-events')?.addEventListener('click', () => {
+            state.eventPage = 1;
+            void loadEvents(1);
+        });
+
+        $('events-prev')?.addEventListener('click', () => {
+            if (state.eventPage > 1)
+                void loadEvents(state.eventPage - 1);
+        });
+
+        $('events-next')?.addEventListener('click', () => {
+            const totalPages = Math.max(
+                1,
+                Math.ceil(state.eventTotal / state.eventPageSize)
+            );
+
+            if (state.eventPage < totalPages)
+                void loadEvents(state.eventPage + 1);
+        });
+        $('apply-telemetry-history')?.addEventListener('click', () => {
+    state.telemetryPage = 1;
+    void loadTelemetryHistory(1);
+});
+
+$('telemetry-prev')?.addEventListener('click', () => {
+    if (state.telemetryPage > 1) {
+        void loadTelemetryHistory(state.telemetryPage - 1);
+    }
+});
+
+$('telemetry-next')?.addEventListener('click', () => {
+    const pages = Math.max(1, Math.ceil(state.telemetryTotal / state.telemetryPageSize));
+
+    if (state.telemetryPage < pages) {
+        void loadTelemetryHistory(state.telemetryPage + 1);
+    }
+});
+$('master-light-toggle')?.addEventListener('click', sendMasterLightToggle);
 
         $('save-control-config')?.addEventListener('click', () => {
             saveConfiguration({

@@ -18,7 +18,7 @@ public sealed class UserManagementController(
     SecurityAuditWriter auditWriter) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index() => View(await BuildPageAsync());
+    public async Task<IActionResult> Index(int page = 1) => View(await BuildPageAsync(page: page));
 
     [HttpPost("Create")]
     [ValidateAntiForgeryToken]
@@ -231,18 +231,46 @@ public sealed class UserManagementController(
     private async Task<bool> IsOperatorAsync(ApplicationUser user) =>
         !user.IsRootAdministrator && await userManager.IsInRoleAsync(user, AppRoles.Operator);
 
-    private async Task<AdminUsersViewModel> BuildPageAsync(CreateOperatorViewModel? request = null)
+    private async Task<AdminUsersViewModel> BuildPageAsync(
+        CreateOperatorViewModel? request = null,
+        int page = 1)
     {
+        const int pageSize = 10;
+
         var operators = await userManager.GetUsersInRoleAsync(AppRoles.Operator);
+        var orderedOperators = operators
+            .Where(user => !user.IsRootAdministrator)
+            .OrderBy(user => user.Email ?? user.UserName)
+            .ToList();
+
+        var totalOperators = orderedOperators.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalOperators / (double)pageSize));
+        var currentPage = Math.Clamp(page, 1, totalPages);
+
         var viewModel = new AdminUsersViewModel
         {
             NewOperator = request ?? new CreateOperatorViewModel(),
             OneTimeTemporaryEmail = TempData["TemporaryEmail"] as string,
-            OneTimeTemporaryPassword = TempData["TemporaryPassword"] as string
+            OneTimeTemporaryPassword = TempData["TemporaryPassword"] as string,
+            CurrentPage = currentPage,
+            PageSize = pageSize,
+            TotalOperators = totalOperators,
+            TotalPages = totalPages
         };
-        viewModel.Operators.AddRange(operators.OrderBy(user => user.Email).Select(user => new ManagedUserViewModel(
-            user.Id, user.DisplayName, user.Email ?? user.UserName ?? string.Empty, user.IsActive,
-            user.MustChangePassword, user.CreatedAtUtc, user.LastLoginAtUtc)));
+
+        viewModel.Operators.AddRange(
+            orderedOperators
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
+                .Select(user => new ManagedUserViewModel(
+                    user.Id,
+                    user.DisplayName,
+                    user.Email ?? user.UserName ?? string.Empty,
+                    user.IsActive,
+                    user.MustChangePassword,
+                    user.CreatedAtUtc,
+                    user.LastLoginAtUtc)));
+
         ViewData["Status"] = TempData["Status"];
         return viewModel;
     }

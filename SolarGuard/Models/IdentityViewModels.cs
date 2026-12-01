@@ -45,6 +45,10 @@ public sealed class AdminUsersViewModel
 {
     public CreateOperatorViewModel NewOperator { get; set; } = new();
     public List<ManagedUserViewModel> Operators { get; set; } = [];
+    public int CurrentPage { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+    public int TotalOperators { get; set; }
+    public int TotalPages { get; set; } = 1;
     public string? OneTimeTemporaryEmail { get; set; }
     public string? OneTimeTemporaryPassword { get; set; }
 }
@@ -80,4 +84,14 @@ public sealed class SecurityAuditViewModel
 {
     public List<SecurityAuditEntry> Entries { get; set; } = [];
     public List<DeviceCommand> Commands { get; set; } = [];
+
+    public int AuditCurrentPage { get; set; } = 1;
+    public int AuditPageSize { get; set; } = 10;
+    public int TotalAuditEntries { get; set; }
+    public int AuditTotalPages { get; set; } = 1;
+
+    public int CommandCurrentPage { get; set; } = 1;
+    public int CommandPageSize { get; set; } = 10;
+    public int TotalCommands { get; set; }
+    public int CommandTotalPages { get; set; } = 1;
 }

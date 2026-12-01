@@ -1,34 +1,196 @@
 @model SolarGuard.Models.SecurityAuditViewModel
 @{ ViewData["Title"] = "Security audit"; }
-<div class="page-heading"><div><div class="eyebrow">ROOT ADMINISTRATION</div><h1>Security audit<span class="heading-period">.</span></h1><p>Recent account, access, and device-command events. Credentials are never recorded.</p></div></div>
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ROOT ADMINISTRATION</div>
+        <h1>Security audit<span class="heading-period">.</span></h1>
+        <p>Recent account, access, and device-command events. Credentials are never recorded.</p>
+    </div>
+</div>
+
 <section class="panel settings-panel">
-    <div class="table-responsive"><table class="table event-table">
-        <thead><tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>IP address</th></tr></thead>
-        <tbody>
-        @foreach (var entry in Model.Entries)
-        {
-            <tr><td>@entry.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td><td>@(entry.ActorEmail ?? entry.ActorId ?? "Anonymous")</td><td>@entry.Action</td><td>@(entry.Target ?? "—")</td><td>@entry.Outcome</td><td>@(entry.IpAddress ?? "—")</td></tr>
-        }
-        @if (Model.Entries.Count == 0)
-        {
-            <tr><td colspan="6">No security audit entries yet.</td></tr>
-        }
-        </tbody>
-    </table></div>
+    <div class="panel-head">
+        <div>
+            <h2>Security audit entries</h2>
+            <p>Account, access, and security-related activity.</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table event-table">
+            <thead>
+                <tr>
+                    <th>Time (UTC)</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Outcome</th>
+                    <th>IP address</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var entry in Model.Entries)
+            {
+                <tr>
+                    <td>@entry.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@(entry.ActorEmail ?? entry.ActorId ?? "Anonymous")</td>
+                    <td>@entry.Action</td>
+                    <td>@(entry.Target ?? "—")</td>
+                    <td>@entry.Outcome</td>
+                    <td>@(entry.IpAddress ?? "—")</td>
+                </tr>
+            }
+            @if (Model.Entries.Count == 0)
+            {
+                <tr><td colspan="6">No security audit entries yet.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="operators-pagination" id="audit-pagination">
+        <p class="pagination-info" aria-live="polite">
+            @if (Model.TotalAuditEntries == 0)
+            {
+                <span>No security audit entries to display.</span>
+            }
+            else
+            {
+                var firstRecord = ((Model.AuditCurrentPage - 1) * Model.AuditPageSize) + 1;
+                var lastRecord = Math.Min(Model.AuditCurrentPage * Model.AuditPageSize, Model.TotalAuditEntries);
+                <span>Showing @firstRecord–@lastRecord of @Model.TotalAuditEntries audit entries</span>
+            }
+        </p>
+
+        <div class="pagination-controls">
+            @if (Model.AuditCurrentPage > 1)
+            {
+                <a class="button button-secondary"
+                   asp-controller="SecurityAudit"
+                   asp-action="Index"
+                   asp-route-auditPage="@(Model.AuditCurrentPage - 1)"
+                   asp-route-commandPage="@Model.CommandCurrentPage">
+                    Previous
+                </a>
+            }
+            else
+            {
+                <button class="button button-secondary" type="button" disabled>Previous</button>
+            }
+
+            <span class="pagination-page-info">
+                Page @Model.AuditCurrentPage of @Model.AuditTotalPages
+            </span>
+
+            @if (Model.AuditCurrentPage < Model.AuditTotalPages)
+            {
+                <a class="button button-secondary"
+                   asp-controller="SecurityAudit"
+                   asp-action="Index"
+                   asp-route-auditPage="@(Model.AuditCurrentPage + 1)"
+                   asp-route-commandPage="@Model.CommandCurrentPage">
+                    Next
+                </a>
+            }
+            else
+            {
+                <button class="button button-secondary" type="button" disabled>Next</button>
+            }
+        </div>
+    </div>
 </section>
+
 <section class="panel settings-panel">
-    <div class="panel-head"><div><h2>Device command history</h2><p>Command status reflects server persistence and device acknowledgements.</p></div></div>
-    <div class="table-responsive"><table class="table event-table">
-        <thead><tr><th>Requested (UTC)</th><th>Device</th><th>Command</th><th>Requested by</th><th>Status</th><th>Acknowledged</th><th>Result</th></tr></thead>
-        <tbody>
-        @foreach (var command in Model.Commands)
-        {
-            <tr><td>@command.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td><td>@command.Device.DeviceIdentifier</td><td>@command.CommandType</td><td>@(command.RequestedBy ?? "Unknown")</td><td>@command.Status</td><td>@(command.AcknowledgedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td><td>@(command.ResultMessage ?? "—")</td></tr>
-        }
-        @if (Model.Commands.Count == 0)
-        {
-            <tr><td colspan="7">No device commands recorded.</td></tr>
-        }
-        </tbody>
-    </table></div>
+    <div class="panel-head">
+        <div>
+            <h2>Device command history</h2>
+            <p>Command status reflects server persistence and device acknowledgements.</p>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table event-table">
+            <thead>
+                <tr>
+                    <th>Requested (UTC)</th>
+                    <th>Device</th>
+                    <th>Command</th>
+                    <th>Requested by</th>
+                    <th>Status</th>
+                    <th>Acknowledged</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var command in Model.Commands)
+            {
+                <tr>
+                    <td>@command.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@command.Device.DeviceIdentifier</td>
+                    <td>@command.CommandType</td>
+                    <td>@(command.RequestedBy ?? "Unknown")</td>
+                    <td>@command.Status</td>
+                    <td>@(command.AcknowledgedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                    <td>@(command.ResultMessage ?? "—")</td>
+                </tr>
+            }
+            @if (Model.Commands.Count == 0)
+            {
+                <tr><td colspan="7">No device commands recorded.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="operators-pagination" id="command-pagination">
+        <p class="pagination-info" aria-live="polite">
+            @if (Model.TotalCommands == 0)
+            {
+                <span>No device commands to display.</span>
+            }
+            else
+            {
+                var firstRecord = ((Model.CommandCurrentPage - 1) * Model.CommandPageSize) + 1;
+                var lastRecord = Math.Min(Model.CommandCurrentPage * Model.CommandPageSize, Model.TotalCommands);
+                <span>Showing @firstRecord–@lastRecord of @Model.TotalCommands device commands</span>
+            }
+        </p>
+
+        <div class="pagination-controls">
+            @if (Model.CommandCurrentPage > 1)
+            {
+                <a class="button button-secondary"
+                   asp-controller="SecurityAudit"
+                   asp-action="Index"
+                   asp-route-auditPage="@Model.AuditCurrentPage"
+                   asp-route-commandPage="@(Model.CommandCurrentPage - 1)">
+                    Previous
+                </a>
+            }
+            else
+            {
+                <button class="button button-secondary" type="button" disabled>Previous</button>
+            }
+
+            <span class="pagination-page-info">
+                Page @Model.CommandCurrentPage of @Model.CommandTotalPages
+            </span>
+
+            @if (Model.CommandCurrentPage < Model.CommandTotalPages)
+            {
+                <a class="button button-secondary"
+                   asp-controller="SecurityAudit"
+                   asp-action="Index"
+                   asp-route-auditPage="@Model.AuditCurrentPage"
+                   asp-route-commandPage="@(Model.CommandCurrentPage + 1)">
+                    Next
+                </a>
+            }
+            else
+            {
+                <button class="button button-secondary" type="button" disabled>Next</button>
+            }
+        </div>
+    </div>
 </section>
