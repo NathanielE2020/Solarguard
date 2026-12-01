@@ -1,0 +1,63 @@
+@model SolarGuard.Models.AdminUsersViewModel
+@{ ViewData["Title"] = "User management"; }
+<div class="page-heading"><div><div class="eyebrow">ROOT ADMINISTRATION</div><h1>Operator accounts<span class="heading-period">.</span></h1><p>Manage Operator access. Root Administrator privileges are not editable here.</p></div></div>
+@if (ViewData["Status"] is string status) { <div class="app-message app-message-success" role="status">@status</div> }
+@if (Model.OneTimeTemporaryPassword is string temporaryPassword)
+{
+    <section class="panel settings-panel" role="status">
+        <div class="panel-head"><div><h2>One-time temporary password</h2><p>Share this once with @Model.OneTimeTemporaryEmail through a secure channel. It will not be shown again.</p></div></div>
+        <code>@temporaryPassword</code>
+    </section>
+}
+<section class="panel settings-panel">
+    <div class="panel-head"><div><h2>Create Operator</h2><p>A strong temporary password is generated and must be changed at first sign-in.</p></div></div>
+    <form asp-controller="UserManagement" asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+        <div class="config-grid">
+            <label asp-for="NewOperator.DisplayName">Name<input asp-for="NewOperator.DisplayName" class="form-control" autocomplete="name" /></label>
+            <label asp-for="NewOperator.Email">Email address<input asp-for="NewOperator.Email" class="form-control" autocomplete="off" inputmode="email" /></label>
+        </div>
+        <button class="button button-primary" type="submit">Create Operator</button>
+    </form>
+</section>
+<section class="panel settings-panel">
+    <div class="panel-head"><div><h2>Operators</h2><p>Root Administrator privileges are not assigned to Operator accounts.</p></div></div>
+    <div class="table-responsive"><table class="table event-table"><thead><tr><th>Name / email</th><th>Status</th><th>Created</th><th>Last login</th><th>Manage</th></tr></thead><tbody>
+    @foreach (var user in Model.Operators)
+    {
+        <tr>
+            <td>
+                <form asp-controller="UserManagement" asp-action="Edit" asp-route-id="@user.Id" method="post" class="user-role-form">
+                    <input name="DisplayName" value="@user.DisplayName" class="form-control" aria-label="Operator name" required maxlength="120" />
+                    <input name="Email" value="@user.Email" type="email" class="form-control" aria-label="Operator email" required />
+                    <button class="button button-secondary" type="submit">Save details</button>
+                </form>
+            </td>
+            <td>@(user.IsActive ? "Active" : "Deactivated")<br />@(user.MustChangePassword ? "Password change required" : "Password set")</td>
+            <td>@(user.CreatedAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "Before account tracking")</td>
+            <td>@(user.LastLoginAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+            <td>
+                <form asp-controller="UserManagement" asp-action="ResetPassword" asp-route-id="@user.Id" method="post">
+                    <button class="button button-secondary" type="submit">Reset password</button>
+                </form>
+                @if (user.IsActive)
+                {
+                    <form asp-controller="UserManagement" asp-action="Deactivate" asp-route-id="@user.Id" method="post">
+                        <button class="button button-quiet" type="submit">Deactivate</button>
+                    </form>
+                }
+                else
+                {
+                    <form asp-controller="UserManagement" asp-action="Activate" asp-route-id="@user.Id" method="post">
+                        <button class="button button-secondary" type="submit">Activate</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Operators.Count == 0)
+    {
+        <tr><td colspan="5">No Operator accounts have been created.</td></tr>
+    }
+    </tbody></table></div>
+</section>

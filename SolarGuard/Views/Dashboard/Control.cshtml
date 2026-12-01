@@ -1,0 +1,18 @@
+@{ ViewData["Title"] = "Lighting control"; }
+<div class="page-heading"><div><div class="eyebrow">DEVICE CONTROL</div><h1>Lighting control<span class="heading-period">.</span></h1><p>The Nano keeps automatic LDR and PIR control active whenever master lighting is enabled.</p></div></div>
+<section class="content-grid control-grid">
+    <section class="panel master-control-panel">
+        <div class="panel-head"><div><h2>Master light control</h2><p>ON enables automatic operation; it does not force the lamp on during daylight.</p></div></div>
+        <button class="master-light-toggle" id="master-light-toggle" type="button" aria-pressed="false" disabled>
+            <span class="master-light-indicator" aria-hidden="true"></span>
+            <span id="master-light-toggle-label">Waiting for device telemetry</span>
+        </button>
+        <div class="master-light-status" id="master-light-status" role="status" aria-live="polite">Device state has not been confirmed.</div>
+        <p class="control-note">When OFF, Nano forces the lamp PWM output to zero. Battery monitoring and solar charger control continue independently.</p>
+        <div class="command-feedback" id="command-feedback" role="status">Commands will appear here.</div>
+    </section>
+</section>
+@if (User.HasClaim("solarguard:root-administrator", "true"))
+{
+    <section class="panel settings-panel"><div class="panel-head"><div><h2>Automatic lighting defaults</h2><p>Saved and published as retained MQTT configuration; device receipt is not acknowledged here.</p></div></div><div class="config-grid"><label>Standby brightness (%)<input type="number" id="standby-brightness" min="0" max="100" class="form-control"></label><label>Motion brightness (%)<input type="number" id="motion-brightness" min="0" max="100" class="form-control"></label><label>Motion hold (seconds)<input type="number" id="motion-hold" min="1" max="3600" class="form-control"></label></div><button class="button button-primary" id="save-control-config" type="button">Save lighting configuration</button><div class="command-feedback" id="settings-feedback" role="status"></div></section>
+}

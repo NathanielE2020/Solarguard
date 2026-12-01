@@ -1,0 +1,20 @@
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forgot email - SOLAR GUARD</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <div class="brand-mark">S</div>
+        <p class="eyebrow">ACCOUNT HELP</p>
+        <h1>Forgot your email?</h1>
+        <p class="auth-subtitle">For privacy, SolarGuard does not reveal account email addresses on this page. The Root Administrator should use the email entered during first-time setup. If you are an Operator, contact the Root Administrator.</p>
+        <p class="auth-recovery-links"><a asp-controller="Account" asp-action="ForgotPassword">Forgot password?</a><a asp-controller="Account" asp-action="Login">Back to sign in</a></p>
+    </main>
+</body>
+</html>
