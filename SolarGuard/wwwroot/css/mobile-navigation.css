@@ -1,0 +1,227 @@
+/* Mobile navigation - desktop and tablet layouts remain unchanged. */
+
+.mobile-header-brand,
+.mobile-drawer-header,
+.mobile-sidebar-account {
+    display: none;
+}
+
+.mobile-nav-overlay {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .mobile-header-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .mobile-nav-toggle {
+        width: 36px;
+        height: 36px;
+        padding: 8px;
+        border: 1px solid #e5e9ef;
+        border-radius: 8px;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        flex: none;
+    }
+
+    .mobile-nav-toggle span {
+        display: block;
+        width: 17px;
+        height: 2px;
+        background: #263246;
+        border-radius: 2px;
+    }
+
+    .mobile-nav-toggle:focus-visible,
+    .mobile-drawer-close:focus-visible,
+    .mobile-signout-button:focus-visible {
+        outline: 3px solid #13a87966;
+        outline-offset: 3px;
+    }
+
+    .mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #202b3d;
+        font: 700 12px Manrope, 'DM Sans', sans-serif;
+        white-space: nowrap;
+    }
+
+    .mobile-brand .brand-mark {
+        width: 25px;
+        height: 25px;
+        font-size: 15px;
+        border-radius: 7px;
+    }
+
+    /* Override the existing mobile display:none sidebar rule. */
+    .sidebar {
+        display: flex;
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(290px, 85vw);
+        height: 100dvh;
+        padding: 18px 17px 17px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        z-index: 1100;
+        transform: translateX(-105%);
+        transition: transform .25s ease;
+        box-shadow: 8px 0 30px #00000025;
+        overscroll-behavior: contain;
+    }
+
+    .sidebar.mobile-sidebar-open {
+        transform: translateX(0);
+    }
+
+    .mobile-drawer-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 35px;
+        margin-bottom: 16px;
+    }
+
+    .mobile-drawer-title {
+        color: #8290a5;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: .15em;
+    }
+
+    .mobile-drawer-close {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #354258;
+        border-radius: 7px;
+        background: #202c40;
+        color: #fff;
+        font-size: 23px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .sidebar .brand {
+        padding: 0 8px 25px;
+    }
+
+    .sidebar .brand>span:last-child {
+        display: block;
+        font-size: 16px;
+    }
+
+    .sidebar .side-label {
+        display: block;
+        font-size: 9px;
+    }
+
+    .sidebar .side-nav {
+        display: grid;
+        gap: 4px;
+    }
+
+    .sidebar .side-nav a {
+        display: flex;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 13px;
+        padding: 11px 12px;
+        font-size: 13px;
+    }
+
+    .sidebar .side-nav a span {
+        width: 17px;
+        font-size: 16px;
+    }
+
+    .sidebar .settings-label {
+        margin-top: 22px;
+    }
+
+    .mobile-sidebar-account {
+        display: block;
+        margin-top: auto;
+        padding-top: 20px;
+    }
+
+    .mobile-sidebar-account form {
+        margin: 0;
+    }
+
+    .mobile-signout-button {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        width: 100%;
+        padding: 11px 12px;
+        border: 1px solid #354258;
+        border-radius: 8px;
+        background: #202c40;
+        color: #f3f6fa;
+        font: 600 13px 'DM Sans', sans-serif;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .mobile-signout-button span {
+        width: 17px;
+        font-size: 17px;
+        text-align: center;
+    }
+
+    .sidebar .sidebar-foot {
+        display: block;
+        margin-top: 12px;
+    }
+
+    .mobile-nav-overlay:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1090;
+        background: #10182799;
+        backdrop-filter: blur(2px);
+    }
+
+    body.mobile-menu-open {
+        overflow: hidden;
+    }
+
+    /* Keep mobile controls compact. Administrative links and logout
+       are available inside the drawer instead. */
+    .desktop-admin-link,
+    .desktop-signout {
+        display: none !important;
+    }
+
+    .topbar {
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .top-actions {
+        justify-content: flex-end;
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
+}

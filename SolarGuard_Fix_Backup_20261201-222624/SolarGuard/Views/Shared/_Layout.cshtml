@@ -1,0 +1,61 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111827" />
+    @{ var antiForgeryTokens = Antiforgery.GetAndStoreTokens(Context); }
+    <meta name="request-verification-token" content="@antiForgeryTokens.RequestToken" />
+    <title>@ViewData["Title"] · SOLAR GUARD</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body data-page="@ViewContext.RouteData.Values["action"]">
+<aside class="sidebar">
+    <a class="brand" asp-controller="Dashboard" asp-action="Index"><span class="brand-mark">S</span><span>SOLAR <b>GUARD</b><small>ENERGY · LIGHTING · IoT</small></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="side-nav">
+        <a asp-controller="Dashboard" asp-action="Index" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")"><span>◫</span> Overview</a>
+        <a asp-controller="Dashboard" asp-action="Analytics" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Analytics" ? "active" : "")"><span>⌁</span> Analytics</a>
+        <a asp-controller="Dashboard" asp-action="Control" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Control" ? "active" : "")"><span>☼</span> Lighting control</a>
+        <a asp-controller="Dashboard" asp-action="Monitoring" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Monitoring" ? "active" : "")"><span>◉</span> Device monitoring</a>
+        <a asp-controller="Dashboard" asp-action="Events" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Events" ? "active" : "")"><span>≋</span> Events & reports</a>
+    </nav>
+    <div class="side-label settings-label">SYSTEM</div>
+                                @if (User.HasClaim("solarguard:root-administrator", "true"))
+                                {
+                                    <nav class="side-nav"><a
+                                        asp-controller="Dashboard" asp-action="Settings"
+                                        class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Settings" ? "active" : "")"><span>⚙</span>
+                                        Settings</a></nav>
+                                    }
+    <div class="sidebar-foot">LOCAL NETWORK · PROTOTYPE</div>
+</aside>
+
+<main class="main-shell">
+    <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">S</span> SOLAR GUARD</div>
+        <div class="breadcrumb-label">CAMPUS LIGHTING SYSTEM <span>/</span> @ViewData["Title"]</div>
+        <div class="top-actions">
+            <label class="device-picker-label" for="device-picker">DEVICE</label>
+            <select id="device-picker" class="form-select form-select-sm" aria-label="Select device"><option>Waiting for physical device</option></select>
+            <span class="status-pill is-connecting" id="signalr-state" role="status" aria-live="polite" aria-label="Dashboard SignalR status: Connecting">Connecting</span>
+            <span class="status-pill is-unknown" id="device-presence-status" role="status" aria-live="polite" aria-label="Physical device status: Device Unknown">Device Unknown</span>
+            @if (User.HasClaim("solarguard:root-administrator", "true")) { <a class="button button-quiet" asp-controller="UserManagement" asp-action="Index">Operators</a><a class="button button-quiet" asp-controller="SecurityAudit" asp-action="Index">Security audit</a> }
+            @if (User.Identity?.IsAuthenticated == true) { <form asp-controller="Account" asp-action="Logout" method="post" class="topbar-form"><button type="submit" class="button button-quiet">Sign out</button></form> }
+        </div>
+    </header>
+    <div class="page-content">
+        <div id="app-message" class="app-message" role="status" hidden></div>
+        @RenderBody()
+    </div>
+    <footer class="page-footer"><span>SOLAR GUARD · SMART SOLAR LIGHTING</span><span>Sensor telemetry only · no current or energy measurement</span></footer>
+</main>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/vendor/signalr.min.js" asp-append-version="true"></script>
+<script src="~/js/solarguard.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

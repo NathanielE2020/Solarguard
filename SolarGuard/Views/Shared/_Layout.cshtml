@@ -1,61 +1,234 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111827" />
-    @{ var antiForgeryTokens = Antiforgery.GetAndStoreTokens(Context); }
+    @{
+        var antiForgeryTokens = Antiforgery.GetAndStoreTokens(Context);
+    }
     <meta name="request-verification-token" content="@antiForgeryTokens.RequestToken" />
     <title>@ViewData["Title"] · SOLAR GUARD</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mobile-navigation.css" asp-append-version="true" />
 </head>
+
 <body data-page="@ViewContext.RouteData.Values["action"]">
-<aside class="sidebar">
-    <a class="brand" asp-controller="Dashboard" asp-action="Index"><span class="brand-mark">S</span><span>SOLAR <b>GUARD</b><small>ENERGY · LIGHTING · IoT</small></span></a>
-    <div class="side-label">WORKSPACE</div>
-    <nav class="side-nav">
-        <a asp-controller="Dashboard" asp-action="Index" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")"><span>◫</span> Overview</a>
-        <a asp-controller="Dashboard" asp-action="Analytics" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Analytics" ? "active" : "")"><span>⌁</span> Analytics</a>
-        <a asp-controller="Dashboard" asp-action="Control" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Control" ? "active" : "")"><span>☼</span> Lighting control</a>
-        <a asp-controller="Dashboard" asp-action="Monitoring" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Monitoring" ? "active" : "")"><span>◉</span> Device monitoring</a>
-        <a asp-controller="Dashboard" asp-action="Events" class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Events" ? "active" : "")"><span>≋</span> Events & reports</a>
-    </nav>
-    <div class="side-label settings-label">SYSTEM</div>
-                                @if (User.HasClaim("solarguard:root-administrator", "true"))
-                                {
-                                    <nav class="side-nav"><a
-                                        asp-controller="Dashboard" asp-action="Settings"
-                                        class="@(ViewContext.RouteData.Values["action"]?.ToString() == "Settings" ? "active" : "")"><span>⚙</span>
-                                        Settings</a></nav>
-                                    }
-    <div class="sidebar-foot">LOCAL NETWORK · PROTOTYPE</div>
-</aside>
 
-<main class="main-shell">
-    <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark">S</span> SOLAR GUARD</div>
-        <div class="breadcrumb-label">CAMPUS LIGHTING SYSTEM <span>/</span> @ViewData["Title"]</div>
-        <div class="top-actions">
-            <label class="device-picker-label" for="device-picker">DEVICE</label>
-            <select id="device-picker" class="form-select form-select-sm" aria-label="Select device"><option>Waiting for physical device</option></select>
-            <span class="status-pill is-connecting" id="signalr-state" role="status" aria-live="polite" aria-label="Dashboard SignalR status: Connecting">Connecting</span>
-            <span class="status-pill is-unknown" id="device-presence-status" role="status" aria-live="polite" aria-label="Physical device status: Device Unknown">Device Unknown</span>
-            @if (User.HasClaim("solarguard:root-administrator", "true")) { <a class="button button-quiet" asp-controller="UserManagement" asp-action="Index">Operators</a><a class="button button-quiet" asp-controller="SecurityAudit" asp-action="Index">Security audit</a> }
-            @if (User.Identity?.IsAuthenticated == true) { <form asp-controller="Account" asp-action="Logout" method="post" class="topbar-form"><button type="submit" class="button button-quiet">Sign out</button></form> }
+    @{
+        var isRootAdministrator = User.HasClaim("solarguard:root-administrator", "true");
+        var isAuthenticated = User.Identity?.IsAuthenticated == true;
+        var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    }
+
+    <div class="mobile-nav-overlay" id="mobile-nav-overlay" hidden></div>
+
+    <aside class="sidebar" id="main-sidebar" aria-label="Main navigation">
+        <div class="mobile-drawer-header">
+            <span class="mobile-drawer-title">NAVIGATION</span>
+            <button type="button" class="mobile-drawer-close" id="mobile-nav-close"
+                    aria-label="Close navigation menu">×</button>
         </div>
-    </header>
-    <div class="page-content">
-        <div id="app-message" class="app-message" role="status" hidden></div>
-        @RenderBody()
-    </div>
-    <footer class="page-footer"><span>SOLAR GUARD · SMART SOLAR LIGHTING</span><span>Sensor telemetry only · no current or energy measurement</span></footer>
-</main>
 
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/vendor/signalr.min.js" asp-append-version="true"></script>
-<script src="~/js/solarguard.js" asp-append-version="true"></script>
-@await RenderSectionAsync("Scripts", required: false)
+        <a class="brand" asp-controller="Dashboard" asp-action="Index">
+            <span class="brand-mark">S</span>
+            <span>SOLAR <b>GUARD</b><small>ENERGY · LIGHTING · IoT</small></span>
+        </a>
+
+        <div class="side-label">WORKSPACE</div>
+
+        <nav class="side-nav">
+            <a asp-controller="Dashboard" asp-action="Index" class="@(currentAction == "Index" ? "active" : "")">
+                <span>◫</span> Overview
+            </a>
+
+            <a asp-controller="Dashboard" asp-action="Analytics"
+               class="@(currentAction == "Analytics" ? "active" : "")">
+                <span>⌁</span> Analytics
+            </a>
+
+            <a asp-controller="Dashboard" asp-action="Control" class="@(currentAction == "Control" ? "active" : "")">
+                <span>☼</span> Lighting control
+            </a>
+
+            <a asp-controller="Dashboard" asp-action="Monitoring"
+               class="@(currentAction == "Monitoring" ? "active" : "")">
+                <span>◉</span> Device monitoring
+            </a>
+
+            <a asp-controller="Dashboard" asp-action="Events" class="@(currentAction == "Events" ? "active" : "")">
+                <span>≋</span> Events & reports
+            </a>
+        </nav>
+
+        @if (isRootAdministrator)
+        {
+            <div class="side-label settings-label">SYSTEM</div>
+
+            <nav class="side-nav">
+                <a asp-controller="Dashboard" asp-action="Settings" class="@(currentAction == "Settings" ? "active" : "")">
+                    <span>⚙</span> Settings
+                </a>
+            </nav>
+        }
+
+        @if (isRootAdministrator)
+        {
+            <div class="side-label settings-label">ADMINISTRATION</div>
+
+            <nav class="side-nav">
+                <a asp-controller="UserManagement" asp-action="Index">
+                    <span>♙</span> Operators
+                </a>
+
+                <a asp-controller="SecurityAudit" asp-action="Index">
+                    <span>▤</span> Security audit
+                </a>
+            </nav>
+        }
+
+        @if (isAuthenticated)
+        {
+            <div class="mobile-sidebar-account">
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="mobile-signout-button">
+                        <span>↪</span> Sign out
+                    </button>
+                </form>
+            </div>
+        }
+
+        <div class="sidebar-foot">LOCAL NETWORK · PROTOTYPE</div>
+    </aside>
+
+    <main class="main-shell">
+        <header class="topbar">
+
+            <div class="mobile-header-brand">
+                <button type="button" class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Open navigation menu"
+                        aria-controls="main-sidebar" aria-expanded="false">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+
+                <div class="mobile-brand">
+                    <span class="brand-mark">S</span>
+                    SOLAR GUARD
+                </div>
+            </div>
+
+            <div class="breadcrumb-label">
+                CAMPUS LIGHTING SYSTEM <span>/</span> @ViewData["Title"]
+            </div>
+
+            <div class="top-actions">
+                <label class="device-picker-label" for="device-picker">DEVICE</label>
+
+                <select id="device-picker" class="form-select form-select-sm" aria-label="Select device">
+                    <option>Waiting for physical device</option>
+                </select>
+
+                <span class="status-pill is-connecting" id="signalr-state" role="status" aria-live="polite"
+                      aria-label="Dashboard SignalR status: Connecting">
+                    Connecting
+                </span>
+
+                <span class="status-pill is-unknown" id="device-presence-status" role="status" aria-live="polite"
+                      aria-label="Physical device status: Device Unknown">
+                    Device Unknown
+                </span>
+
+                @if (isRootAdministrator)
+                {
+                    <a class="button button-quiet desktop-admin-link" asp-controller="UserManagement" asp-action="Index">
+                        Operators
+                    </a>
+
+                    <a class="button button-quiet desktop-admin-link" asp-controller="SecurityAudit" asp-action="Index">
+                        Security audit
+                    </a>
+                }
+
+                @if (isAuthenticated)
+                {
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="topbar-form desktop-signout">
+                        <button type="submit" class="button button-quiet">
+                            Sign out
+                        </button>
+                    </form>
+                }
+            </div>
+        </header>
+
+        <div class="page-content">
+            <div id="app-message" class="app-message" role="status" hidden></div>
+            @RenderBody()
+        </div>
+
+        <footer class="page-footer">
+            <span>SOLAR GUARD · SMART SOLAR LIGHTING</span>
+            <span>Sensor telemetry only · no current or energy measurement</span>
+        </footer>
+    </main>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/vendor/signalr.min.js" asp-append-version="true"></script>
+    <script src="~/js/solarguard.js" asp-append-version="true"></script>
+
+    <script>
+            (() => {
+                const sidebar = document.getElementById('main-sidebar');
+                const overlay = document.getElementById('mobile-nav-overlay');
+                const openButton = document.getElementById('mobile-nav-toggle');
+                const closeButton = document.getElementById('mobile-nav-close');
+
+                if (!sidebar || !overlay || !openButton || !closeButton) return;
+
+                const mobileQuery = window.matchMedia('(max-width: 600px)');
+
+                function openMenu() {
+                    if (!mobileQuery.matches) return;
+
+                    sidebar.classList.add('mobile-sidebar-open');
+                    overlay.hidden = false;
+                    document.body.classList.add('mobile-menu-open');
+                    openButton.setAttribute('aria-expanded', 'true');
+                    closeButton.focus();
+                }
+
+                function closeMenu() {
+                    sidebar.classList.remove('mobile-sidebar-open');
+                    overlay.hidden = true;
+                    document.body.classList.remove('mobile-menu-open');
+                    openButton.setAttribute('aria-expanded', 'false');
+                }
+
+                openButton.addEventListener('click', openMenu);
+                closeButton.addEventListener('click', closeMenu);
+                overlay.addEventListener('click', closeMenu);
+
+                document.addEventListener('keydown', event => {
+                    if (event.key === 'Escape' && sidebar.classList.contains('mobile-sidebar-open')) {
+                        closeMenu();
+                        openButton.focus();
+                    }
+                });
+
+                sidebar.querySelectorAll('.side-nav a').forEach(link => {
+                    link.addEventListener('click', closeMenu);
+                });
+
+                mobileQuery.addEventListener('change', event => {
+                    if (!event.matches) closeMenu();
+                });
+            })();
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
+
 </html>
