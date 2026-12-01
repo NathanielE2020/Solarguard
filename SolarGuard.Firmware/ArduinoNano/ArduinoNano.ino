@@ -1005,10 +1005,11 @@ LightingSnapshot updateLighting()
     // Read the LDR and PIR sensors and update their states.
     LightingSnapshot snapshot = readLightingSensors();
 
-    // Calculate brightness independently of day/night status.
+    // Automatic lighting is enabled only when the master is ON
+    // AND the LDR has detected nighttime.
     uint8_t brightness = 0;
 
-    if (masterLightEnabled)
+    if (masterLightEnabled && flags.isNight)
     {
         if (snapshot.motionActive)
         {

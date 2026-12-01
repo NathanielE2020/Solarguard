@@ -142,6 +142,16 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = async (context, _) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        var http = context.HttpContext;
+
+        var logger = http.RequestServices
+            .GetRequiredService<ILogger<Program>>();
+
+        logger.LogWarning(
+            "RATE LIMIT REJECTED: Path={Path}; RemoteIP={RemoteIP}; ForwardedFor={ForwardedFor}",
+            http.Request.Path,
+            http.Connection.RemoteIpAddress,
+            http.Request.Headers["X-Forwarded-For"].ToString());
         try
         {
             var audit = context.HttpContext.RequestServices.GetRequiredService<SecurityAuditWriter>();
